@@ -3,7 +3,7 @@ name = "rl-translation-cycles"
 version = "0.1.0"
 description = "GRPO training for low-resource translation via cycle consistency"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "accelerate>=1.12.0",
     "datasets>=2.14,<4",
@@ -36,7 +36,7 @@ url = "https://download.pytorch.org/whl/cu128"
 explicit = true
 
 [tool.mypy]
-python_version = "3.14"
+python_version = "3.12"
 ignore_missing_imports = true
 check_untyped_defs = true
 disallow_untyped_defs = false
