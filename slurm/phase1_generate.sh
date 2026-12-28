@@ -14,8 +14,8 @@
 #SBATCH --mail-type=ALL
 
 cd "$SLURM_SUBMIT_DIR"
-uv sync
-uv pip install flash-attn setuptools --no-build-isolation
+# uv sync
+# uv pip install flash-attn setuptools --no-build-isolation
 
 echo "=== CUDA + PyTorch diagnostics ==="
 uv run python - <<'PY'
