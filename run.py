@@ -95,25 +95,17 @@ def main() -> None:
         )
         if tokenizer.pad_token is None:
             tokenizer.pad_token = tokenizer.eos_token
-        try:
-            import flash_attn  # noqa: F401 # type:ignore
-
-            attn_impl = "flash_attention_2"
-            logger.info("Using flash_attention")
-        except ImportError:
-            attn_impl = "eager"
-            logger.info("Falling back to eager attention")
         if config.model_type == "decoder":
             model: Any = AutoModelForCausalLM.from_pretrained(
                 config.pretrained_model,
                 dtype=torch.bfloat16,
-                attn_implementation=attn_impl,
+                attn_implementation="sdpa",
             )
         elif config.model_type == "seq2seq":
             model: Any = AutoModelForSeq2SeqLM.from_pretrained(
                 config.pretrained_model,
                 dtype=torch.bfloat16,
-                attn_implementation=attn_impl,
+                attn_implementation="sdpa",
             )
         else:
             raise NotImplementedError()

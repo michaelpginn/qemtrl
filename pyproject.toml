@@ -24,19 +24,11 @@ dependencies = [
     "mwparserfromhell>=0.7.3",
 ]
 
-[project.optional-dependencies]
-cuda = ["flash-attn>=2.5.0"]
-
 [dependency-groups]
-dev = [
-    "mypy>=1.19.1",
-    "types-tqdm>=4.67.3.20260205",
-]
+dev = ["mypy>=1.19.1", "types-tqdm>=4.67.3.20260205"]
 
 [tool.uv.sources]
-torch = [
-    { index = "pytorch-cuda", marker = "sys_platform == 'linux'" },
-]
+torch = [{ index = "pytorch-cuda", marker = "sys_platform == 'linux'" }]
 
 [[tool.uv.index]]
 name = "pytorch-cuda"
@@ -44,7 +36,7 @@ url = "https://download.pytorch.org/whl/cu128"
 explicit = true
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.14"
 ignore_missing_imports = true
 check_untyped_defs = true
 disallow_untyped_defs = false

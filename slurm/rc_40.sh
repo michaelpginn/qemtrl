@@ -18,7 +18,6 @@
 # mamba activate flash_env
 module load uv
 uv sync
-uv pip install flash-attn setuptools --no-build-isolation
 
 export PYTORCH_ALLOC_CON=expandable_segments:True
 export CUDA_LAUNCH_BLOCKING=1
