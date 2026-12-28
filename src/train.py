@@ -13,7 +13,7 @@ from tqdm import tqdm
 
 import wandb
 from src.config import ExperimentConfig
-from src.data import EvalDataset, FineWebTrainDataset, NLLBTrainDataset
+from src.data import EvalDatasetDict, FineWebTrainDataset, NLLBTrainDataset
 from src.distributed import DistributedConfig
 from src.evaluate import evaluate
 from src.modeling.grpo import (
@@ -39,8 +39,7 @@ def copy_frozen(model):
 def train(
     model,
     tokenizer,
-    dev_dataset: EvalDataset,
-    test_dataset: EvalDataset,
+    eval_dataset: EvalDatasetDict,
     config: ExperimentConfig,
     dist_config: DistributedConfig,
 ) -> None:
@@ -64,9 +63,9 @@ def train(
     # Number of optimizer steps
     total_optimizer_steps = (
         config.max_epochs
-        * config.train_num_sentences
+        * config.train_max_num_sentences
         * config.inner_update_steps
-        // (config.batch_size * dist_config.world_size * config.grad_acc_steps)
+        // (config.train_batch_size * dist_config.world_size * config.grad_acc_steps)
     )
 
     # Linear warmup
@@ -88,7 +87,7 @@ def train(
         )
     train_loader = DataLoader(
         train_dataset,
-        batch_size=config.batch_size,
+        batch_size=config.train_batch_size,
         sampler=sampler,
         shuffle=(sampler is None),
     )

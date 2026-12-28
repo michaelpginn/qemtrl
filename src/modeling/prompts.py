@@ -1,6 +1,6 @@
 """Prompt templates for translation tasks."""
 
-from src.config.config import ExperimentConfig
+from src.config import ExperimentConfig
 from src.data import LANG_NAMES
 
 

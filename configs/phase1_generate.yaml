@@ -1,0 +1,6 @@
+mode: generate
+pretrained_model: facebook/nllb-200-distilled-600M
+model_type: seq2seq
+stop_string: null
+test_k_samples: 16
+test_should_compute_glassbox: True

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import random
 from pathlib import Path
@@ -14,10 +15,9 @@ from transformers import AutoModelForCausalLM, AutoModelForSeq2SeqLM, AutoTokeni
 
 import wandb
 from src.config import load_config, save_config
-from src.data import FloresEvalDataset, NLLBEvalDataset
+from src.data import make_eval_dataset
 from src.distributed import cleanup_distributed, setup_distributed
-from src.evaluate import evaluate
-from src.evaluate_correlation import evaluate_correlation
+from src.evaluate import evaluate, generate
 from src.train import train
 
 random.seed(0)
@@ -66,9 +66,7 @@ def main() -> None:
 
     if args.destination is None:
         timestamp = str(int(time()))
-        experiment_folder = (
-            Path() / "results" / "ungrouped" / (str(timestamp) + args.label)
-        )
+        experiment_folder = Path() / "results" / "ungrouped" / (str(timestamp))
     else:
         experiment_folder = Path(args.destination)
     experiment_folder.mkdir(parents=True, exist_ok=True)
@@ -108,13 +106,13 @@ def main() -> None:
         if config.model_type == "decoder":
             model: Any = AutoModelForCausalLM.from_pretrained(
                 config.pretrained_model,
-                # dtype=torch.bfloat16,
+                dtype=torch.bfloat16,
                 attn_implementation=attn_impl,
             )
         elif config.model_type == "seq2seq":
             model: Any = AutoModelForSeq2SeqLM.from_pretrained(
                 config.pretrained_model,
-                # dtype=torch.bfloat16,
+                dtype=torch.bfloat16,
                 attn_implementation=attn_impl,
             )
         else:
@@ -128,25 +126,42 @@ def main() -> None:
                 model, device_ids=[dist_config.local_rank]
             )
 
-        if config.eval_dataset == "breakend/nllb-multi-domain":
-            dev_dataset = NLLBEvalDataset("dev", config)
-            test_dataset = NLLBEvalDataset("test", config)
-        else:
-            dev_dataset = FloresEvalDataset("dev", config)
-            test_dataset = FloresEvalDataset("test", config)
+        eval_dataset = make_eval_dataset(config)
 
         if config.mode == "train":
-            train(model, tokenizer, dev_dataset, test_dataset, config, dist_config)
-        elif config.mode == "eval":
-            dev_metrics = evaluate(model, tokenizer, dev_dataset, config, dist_config)
-            test_metrics = evaluate(model, tokenizer, test_dataset, config, dist_config)
-            if dist_config.is_main:
-                wandb.log({"dev": dev_metrics, "test": test_metrics})
-        elif config.mode == "correlation":
-            # Correlational analysis between cycle consistency + main metric
-            evaluate_correlation(model, tokenizer, dev_dataset, config, dist_config)
-        else:
-            raise ValueError(f"Unknown mode: {config.mode}")
+            train(model, tokenizer, eval_dataset, config, dist_config)
+
+        test_preds_fwd, test_preds_bwd = generate(
+            model,
+            tokenizer,
+            eval_dataset["test"],
+            config.test_k_samples,
+            config,
+            dist_config,
+            should_compute_glassbox=config.test_should_compute_glassbox,
+        )
+        with open(experiment_folder / "fwd_preds.jsonl", "w") as f:
+            f.write("\n".join(json.dumps(p) for p in test_preds_fwd))
+        with open(experiment_folder / "bwd_preds.jsonl", "w") as f:
+            f.write("\n".join(json.dumps(p) for p in test_preds_bwd))
+        test_metrics = {
+            "forward": evaluate(test_preds_fwd),
+            "backward": evaluate(test_preds_bwd),
+        }
+        with open(experiment_folder / "metrics.json", "w") as f:
+            json.dump(test_metrics, f, indent=4)
+        if run:
+            run.log({"test": test_metrics})
+
+        # TODO: correlation mode
+        # 1. Generation should include the glassbox metrics per prediction.
+        # 2. Next, run roundtrip translation using same model.
+        #    a. Compute a variety of metrics between roundtripped and sources: spBLEU, chrF++, xCOMET (fwd only), BERTScore (fwd only)
+        #    b. Compute RT metrics with either greedy or avg@k (k=4).
+        # 3. Free the model.
+        # 4. For each CometKiwi model, load and score predictions.
+        #
+        # Overall, the predictions
     finally:
         cleanup_distributed()
 

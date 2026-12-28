@@ -7,7 +7,7 @@ from typing import Any
 
 import torch
 
-from src.config.config import ExperimentConfig
+from src.config import ExperimentConfig
 from src.modeling.generation import greedy_decode, sample_completions
 from src.modeling.mem_profile import log_mem
 from src.modeling.prompts import make_backward_prompt, make_forward_prompt
@@ -21,7 +21,7 @@ def generate_translations_and_rewards(
     tokenizer: Any,
     english_sentences: list[str],
     config: ExperimentConfig,
-    log = True,
+    log=True,
 ):
     """Generates translations and computes round-trip rewards.
 
@@ -43,7 +43,7 @@ def generate_translations_and_rewards(
         tokenizer.tgt_lang = config.language
     fwd_prompts = [make_forward_prompt(s, config) for s in english_sentences]
     with torch.no_grad():
-        fwd_texts, _ = sample_completions(
+        fwd_texts, _, _ = sample_completions(
             model,
             tokenizer,
             prompts=fwd_prompts,
@@ -66,7 +66,7 @@ def generate_translations_and_rewards(
             for j in range(config.grpo_group_size):
                 bwd_prompt = make_backward_prompt(fwd_texts[i][j], config)
                 with torch.no_grad():
-                    bwd_texts_ij, _ = sample_completions(
+                    bwd_texts_ij, _, _ = sample_completions(
                         model,
                         tokenizer,
                         prompts=[bwd_prompt],
@@ -98,10 +98,7 @@ def generate_translations_and_rewards(
 
     # 3. Compute rewards
     _, backward_rewards = compute_cycle_rewards(
-        english_sentences,
-        fwd_texts,
-        all_bwd_completions,
-        log=log
+        english_sentences, fwd_texts, all_bwd_completions, log=log
     )
     backward_rewards = backward_rewards.to(model.device)
 

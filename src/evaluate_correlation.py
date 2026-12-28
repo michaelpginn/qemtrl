@@ -10,7 +10,7 @@ import torch
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
-from src.config.config import ExperimentConfig
+from src.config import ExperimentConfig
 from src.data import EvalDataset
 from src.distributed import DistributedConfig
 from src.modeling.generation import greedy_decode, sample_completions
@@ -32,7 +32,7 @@ def evaluate_correlation(
     gs = config.grpo_group_size
     loader = DataLoader(
         dataset,
-        batch_size=config.batch_size * config.grpo_group_size,
+        batch_size=config.train_batch_size * config.grpo_group_size,
         shuffle=False,
     )
     model.eval()
@@ -44,7 +44,7 @@ def evaluate_correlation(
         bs = len(eng_sentences)
 
         fwd_prompts = [make_forward_prompt(s, config) for s in eng_sentences]
-        fwd_preds, _ = sample_completions(
+        fwd_preds, _, _ = sample_completions(
             model,
             tokenizer,
             fwd_prompts,

@@ -13,21 +13,26 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class ExperimentConfig:
-    mode: Literal["train", "eval", "correlation"]
+    mode: Literal["train", "generate"]
     language: str
     pretrained_model: str = "Qwen/Qwen3-0.6B"
     model_type: Literal["decoder", "seq2seq"] = "decoder"
 
     max_tokens: int = 256
-    stop_string: str | None = "\n"
+    stop_string: str | None = None
 
-    train_dataset: str = "HuggingFaceFW/fineweb"
-    train_dataset_subset: str = "sample-10BT"
-    train_num_sentences: int = 20000
+    train_dataset: Literal["fineweb", "wiki", "nllb"] = "wiki"
+    train_max_num_sentences: int = 20000
     train_max_sentence_len: int = 128
+    skip_initial_eval: bool = False
 
-    eval_dataset: str = "openlanguagedata/flores_plus"
-    eval_num_sentences: int | None = None
+    eval_dataset: Literal["flores", "nllb"] = "flores"
+    eval_max_num_sentences: int | None = None
+    test_k_samples: int = 4  # How many translations to generate per sentence during evaluation (distinct from grpo_group_size)!
+    test_should_compute_glassbox: bool = (
+        False  # if true, prediction file will include glassbox metrics per-pred
+    )
+    test_batch_size: int = 16
 
     # GRPO
     alpha: float = 0  # alpha * fwd_loss + (1-alpha) * bwd_loss
@@ -46,7 +51,7 @@ class ExperimentConfig:
     # Training
     max_epochs: int = 3
     learning_rate: float = 1e-5
-    batch_size: int = 4
+    train_batch_size: int = 4
     grad_acc_steps: int = 4
     inner_update_steps: int = 2  # Number of "inner updates" per sample of rollouts
     grad_norm: float | None = None
@@ -67,7 +72,6 @@ class ExperimentConfig:
     slurm_job_id: str | None = field(
         default_factory=lambda: os.environ.get("SLURM_JOB_ID")
     )
-    skip_initial_eval: bool = False
 
     @property
     def is_nllb(self):
@@ -105,18 +109,17 @@ def _parse_overrides(overrides: list[str]) -> dict[str, str]:
 def _dict_to_dataclass(config_dict: dict, overrides_dict: dict, dataclass_type):
     kwargs = {}
     for f in fields(dataclass_type):
-        raw = None
         if f.name in overrides_dict:
             raw = overrides_dict[f.name]
             logger.info(f"Override: {f.name} = {raw}")
+            kwargs[f.name] = _parse_value(raw, f.type, f.name)
         elif f.name in config_dict:
             raw = config_dict[f.name]
-        if raw is not None:
             kwargs[f.name] = _parse_value(raw, f.type, f.name)
     return dataclass_type(**kwargs)
 
 
-def _parse_value(raw: str | dict | list | bool, field_type, field_name: str):
+def _parse_value(raw: str | dict | list | bool | None, field_type, field_name: str):
     """Parse a string value into the appropriate Python type."""
     origin = get_origin(field_type)
 
@@ -127,7 +130,9 @@ def _parse_value(raw: str | dict | list | bool, field_type, field_name: str):
     # Unions, e.g. str | None or int | Literal["all"]
     if origin in (Union, UnionType):
         args = get_args(field_type)
-        if type(None) in args and isinstance(raw, str) and raw.lower() == "none":
+        if type(None) in args and (
+            raw is None or (isinstance(raw, str) and raw.lower() == "none")
+        ):
             return None
         for a in args:
             if a is type(None):
