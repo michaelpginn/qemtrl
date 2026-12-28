@@ -192,6 +192,7 @@ class FloresEvalDataset(EvalDataset):  # type: ignore[type-arg]
         return {
             "eng": self.parallel_df.iloc[idx]["text_eng"],
             "tgt": self.parallel_df.iloc[idx]["text_tgt"],
+            "id": str(self.parallel_df.iloc[idx]["id"]),
         }
 
 
@@ -206,7 +207,7 @@ class NLLBTrainDataset(Dataset):  # type: ignore[type-arg]
             f"Loading NLLB for training ({config.train_max_num_sentences} sentences)"
         )
         ds = load_dataset(
-            config.train_dataset,
+            "breakend/nllb-multi-domain",
             name=f"eng_Latn-{config.language}",
             split="train",
             streaming=True,
@@ -254,4 +255,5 @@ class NLLBEvalDataset(EvalDataset):  # type: ignore[type-arg]
         return {
             "eng": self.dataset[idx]["sentence_eng_Latn"],
             "tgt": self.dataset[idx][f"sentence_{self.lang}"],
+            "id": str(self.dataset[idx]["id"]),
         }

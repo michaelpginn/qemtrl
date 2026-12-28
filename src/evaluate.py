@@ -32,6 +32,7 @@ class TranslationPrediction(TypedDict):
 class TranslationExample(TypedDict):
     """Source, gold, and multiple predictions"""
 
+    id: str
     source: str
     gold: str
     predictions: list[TranslationPrediction]
@@ -98,12 +99,17 @@ def generate(
         fwd_predictions.extend(
             [
                 {
+                    "id": id,
                     "source": source,
                     "gold": target,
                     "predictions": [{"text": p, **m} for p, m in zip(preds, metrics)],
                 }
-                for source, target, preds, metrics in zip(
-                    eng_sentences, tgt_sentences, fwd_preds, glassbox_metrics
+                for id, source, target, preds, metrics in zip(
+                    batch["id"],
+                    eng_sentences,
+                    tgt_sentences,
+                    fwd_preds,
+                    glassbox_metrics,
                 )
             ]
         )
@@ -125,12 +131,17 @@ def generate(
         bwd_predictions.extend(
             [
                 {
+                    "id": id,
                     "source": source,
                     "gold": target,
                     "predictions": [{"text": p, **m} for p, m in zip(preds, metrics)],
                 }
-                for source, target, preds, metrics in zip(
-                    tgt_sentences, eng_sentences, bwd_preds, glassbox_metrics
+                for id, source, target, preds, metrics in zip(
+                    batch["id"],
+                    tgt_sentences,
+                    eng_sentences,
+                    bwd_preds,
+                    glassbox_metrics,
                 )
             ]
         )

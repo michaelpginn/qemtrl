@@ -131,6 +131,7 @@ def main() -> None:
         if config.mode == "train":
             train(model, tokenizer, eval_dataset, config, dist_config)
 
+        # Final eval
         test_preds_fwd, test_preds_bwd = generate(
             model,
             tokenizer,
