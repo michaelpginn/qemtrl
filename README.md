@@ -1,3 +1,6 @@
+# QE-Driven Machine Translation training via Reinforcement Learning
+![Chemtrails](https://upload.wikimedia.org/wikipedia/commons/4/47/Contrail.fourengined.arp.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled)
+
 TLDR: Use monolingual data to optimize round-trip translation via GRPO. Sort of like backtranslation but without a concrete intermediate translation.
 
 # Usage
